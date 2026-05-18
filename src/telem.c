@@ -28,8 +28,9 @@
 
 static int ibusfunc(int len);
 static int sportfunc(int len);
+static int hottfunc(int len);
 static int (*iofunc)(int len);
-static char iobuf[16];
+static char iobuf[48];
 
 void inittelem(void) {
 	USART1_BRR = CLK_CNT(115200);
@@ -52,6 +53,14 @@ void inittelem(void) {
 			break;
 		case 4: // CRSF
 			USART1_BRR = CLK_CNT(416666);
+			break;
+		case 5: // HoTT
+			iofunc = hottfunc;
+			USART1_BRR = CLK_CNT(19200);
+#ifndef AT32F4
+			USART1_RTOR = 96; // Response delay ~5ms after poll
+			USART1_CR2 = USART_CR2_RTOEN;
+#endif
 			break;
 	}
 	if (iofunc) {
@@ -180,6 +189,33 @@ static int sportfunc(int len) {
 		case 5: return sportresp(t, erpm / (cfg.telem_poles >> 1));
 	}
 	return 0;
+}
+
+static int hottfunc(int len) {
+	if (len != 2 || iobuf[0] != 0x80 || iobuf[1] != 0x8c) return 0; // Not an Air ESC poll
+	int volt10 = volt / 10; // V/100 -> 0.1V
+	int curr10 = curr / 10; // A/100 -> 0.1A
+	int cap10 = csum / 10; // mAh -> 10mAh
+	int rpm10 = erpm / (cfg.telem_poles >> 1) / 10; // -> 10rpm
+	memset(iobuf, 0, 45);
+	iobuf[0] = 0x7c; // Start byte
+	iobuf[1] = 0x8c; // Air ESC sensor ID
+	iobuf[3] = 0xc0; // Sensor text ID
+	iobuf[6] = volt10;
+	iobuf[7] = volt10 >> 8;
+	iobuf[10] = cap10;
+	iobuf[11] = cap10 >> 8;
+	iobuf[12] = temp1 + 20; // ESC temperature (+20 offset)
+	iobuf[14] = curr10;
+	iobuf[15] = curr10 >> 8;
+	iobuf[18] = rpm10;
+	iobuf[19] = rpm10 >> 8;
+	iobuf[35] = temp2 ? temp2 + 20 : 0; // Motor temperature (+20 offset)
+	iobuf[43] = 0x7d; // End byte
+	int crc = 0;
+	for (int i = 0; i < 44; ++i) crc += iobuf[i];
+	iobuf[44] = crc;
+	return 45;
 }
 
 void kisstelem(void) {

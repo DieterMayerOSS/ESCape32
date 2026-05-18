@@ -444,7 +444,7 @@ void checkcfg(void) {
 	cfg.input_ch1 = 0;
 	cfg.input_ch2 = 0;
 #endif
-	cfg.telem_mode = clamp(cfg.telem_mode, 0, 4);
+	cfg.telem_mode = clamp(cfg.telem_mode, 0, 5);
 	cfg.telem_phid =
 		cfg.telem_mode == 2 ? clamp(cfg.telem_phid, 1, 2):
 		cfg.telem_mode == 3 ? clamp(cfg.telem_phid, 1, 28):
